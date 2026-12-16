@@ -136,6 +136,32 @@ class sso {
             'a[href*="/auth/oauth2/login.php?id=' . $id . '&"]',
             'a[href$="/auth/oauth2/login.php?id=' . $id . '"]',
         ];
+        if (self::is_only_login_button($id)) {
+            // Nothing else would show in the block of login services: hide the block, its heading (Moodle 5.1 and 5.2)
+            // and the line above it. Moodle 5.3 puts an "or" there that also leads to the guest login button, so it
+            // stays when that button follows.
+            $selectors[] = '.login-identityproviders';
+            $selectors[] = '.login-divider:has(+ .login-identityproviders)';
+            $selectors[] = '.login-separator:has(+ .login-identityproviders):not(:has(~ #guestlogin))';
+        }
         return '<style>' . implode(', ', $selectors) . ' { display: none !important; }</style>';
+    }
+
+    /**
+     * Whether the issuer's button would be the only one in the login page's block of login services.
+     *
+     * @param int $issuerid
+     * @return bool False when another service or authentication plugin also shows a button there.
+     */
+    public static function is_only_login_button(int $issuerid): bool {
+        $loginpath = (new moodle_url('/auth/oauth2/login.php'))->get_path();
+        $providers = \auth_plugin_base::get_identity_providers(get_enabled_auth_plugins());
+        foreach ($providers as $provider) {
+            $url = $provider['url'] ?? null;
+            if (!$url instanceof moodle_url || $url->get_path() !== $loginpath || (int) $url->get_param('id') !== $issuerid) {
+                return false;
+            }
+        }
+        return true;
     }
 }

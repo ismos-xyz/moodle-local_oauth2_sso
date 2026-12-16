@@ -229,6 +229,43 @@ final class sso_test extends \advanced_testcase {
     }
 
     /**
+     * When the issuer's button is the only one, the whole block of login services and the line above it go too.
+     */
+    public function test_login_page_css_hides_block_when_only_button(): void {
+        $this->resetAfterTest();
+        $issuer = $this->configure_issuer();
+
+        $this->assertTrue(sso::is_only_login_button((int) $issuer->get('id')));
+        $css = sso::login_page_css();
+        $this->assertStringContainsString('.login-identityproviders,', $css);
+        $this->assertStringContainsString('.login-divider:has(+ .login-identityproviders)', $css);
+        $this->assertStringContainsString(
+            '.login-separator:has(+ .login-identityproviders):not(:has(~ #guestlogin))',
+            $css
+        );
+    }
+
+    /**
+     * When another service also shows a button, only the issuer's button is hidden.
+     */
+    public function test_login_page_css_keeps_block_with_other_buttons(): void {
+        $this->resetAfterTest();
+        $issuer = $this->configure_issuer();
+        $this->setAdminUser();
+        $other = \core\oauth2\api::create_standard_issuer('microsoft');
+        $other->set('clientid', 'client');
+        $other->set('clientsecret', 'secret');
+        $other->set('showonloginpage', issuer::EVERYWHERE);
+        $other->update();
+        $this->setUser(null);
+
+        $this->assertFalse(sso::is_only_login_button((int) $issuer->get('id')));
+        $css = sso::login_page_css();
+        $this->assertStringContainsString('/auth/oauth2/login.php?id=' . $issuer->get('id'), $css);
+        $this->assertStringNotContainsString('.login-identityproviders', $css);
+    }
+
+    /**
      * No CSS when hiding is switched off or there is no usable issuer.
      */
     public function test_login_page_css_empty_when_off(): void {
