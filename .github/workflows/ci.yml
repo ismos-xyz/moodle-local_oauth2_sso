@@ -11,7 +11,8 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17
+        # Docker Hub's official image through its Amazon ECR Public mirror: no Docker Hub login or rate limit.
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_USER: 'postgres'
           POSTGRES_HOST_AUTH_METHOD: 'trust'
