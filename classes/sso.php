@@ -56,8 +56,8 @@ class sso {
      * Turn the wantsurl request parameter into a URL on this site.
      *
      * Only root-relative paths are accepted (for example /course/view.php?name=BUZZ101). Anything else (absolute
-     * URLs, including ones on this site, protocol-relative URLs, backslashes, control characters) falls back to the
-     * default page, so start.php can never be used as an open redirect.
+     * URLs, including ones on this site, protocol-relative URLs, backslashes, encoded backslashes, a leading encoded
+     * slash, control characters) falls back to the default page, so start.php can never be used as an open redirect.
      *
      * @param string $wantsurl Raw value from the request.
      * @return moodle_url
@@ -65,7 +65,12 @@ class sso {
     public static function clean_wantsurl(string $wantsurl): moodle_url {
         $wantsurl = trim($wantsurl);
         $isrootrelative = str_starts_with($wantsurl, '/') && !str_starts_with($wantsurl, '//');
-        $hasunsafechars = strpbrk($wantsurl, "\\\r\n\t\0") !== false;
+        $hasunsafechars = strpbrk($wantsurl, "\\\r\n\t\0") !== false
+            // Defence in depth: encoded backslashes, or an encoded slash right after the first one. Moodle keeps
+            // them on this site, but nothing legitimate needs them and a decoding proxy could turn them into a host.
+            || stripos($wantsurl, '%5c') !== false
+            || stripos($wantsurl, '/%2f') === 0
+            || self::has_dot_segment($wantsurl);
         if (!$isrootrelative || $hasunsafechars || clean_param($wantsurl, PARAM_LOCALURL) !== $wantsurl) {
             return new moodle_url(self::DEFAULT_WANTSURL);
         }
@@ -73,11 +78,26 @@ class sso {
     }
 
     /**
+     * Whether the path has a "." or ".." segment, also percent-encoded.
+     *
+     * They would let a path climb out of a wwwroot with a subdirectory (https://host/moodle/../other-app/).
+     *
+     * @param string $wantsurl
+     * @return bool
+     */
+    private static function has_dot_segment(string $wantsurl): bool {
+        $path = strtok($wantsurl, '?#');
+        $segments = explode('/', strtolower(rawurldecode(rawurldecode((string) $path))));
+        return in_array('.', $segments, true) || in_array('..', $segments, true);
+    }
+
+    /**
      * Where start.php sends the browser.
      *
      * @param moodle_url $wantsurl Cleaned destination, from clean_wantsurl().
      * @return moodle_url The destination itself when the visitor is signed in; the issuer login otherwise; the
-     *     standard login page when single sign-on is not available, so nobody hits a dead end.
+     *     site's login page (get_login_url(), so alternateloginurl is respected) when single sign-on is not
+     *     available, so nobody hits a dead end.
      */
     public static function target_url(moodle_url $wantsurl): moodle_url {
         if (isloggedin() && !isguestuser()) {
@@ -85,7 +105,7 @@ class sso {
         }
         $issuer = self::get_issuer();
         if (!$issuer) {
-            return new moodle_url('/login/index.php');
+            return new moodle_url(get_login_url());
         }
         return new moodle_url('/auth/oauth2/login.php', [
             'id' => $issuer->get('id'),

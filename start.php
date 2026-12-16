@@ -34,9 +34,9 @@ $wantsurl = \local_oauth2_sso\sso::clean_wantsurl(optional_param('wantsurl', '',
 $PAGE->set_context(context_system::instance());
 $PAGE->set_url(new moodle_url('/local/oauth2_sso/start.php'));
 
-$target = \local_oauth2_sso\sso::target_url($wantsurl);
-if ($target->get_path() === (new moodle_url('/login/index.php'))->get_path()) {
-    // No single sign-on available: the standard login page brings the visitor back here afterwards.
+$signedin = isloggedin() && !isguestuser();
+if (!$signedin && !\local_oauth2_sso\sso::get_issuer()) {
+    // No single sign-on available: the site's login page brings the visitor to wantsurl afterwards.
     $SESSION->wantsurl = $wantsurl->out(false);
 }
-redirect($target);
+redirect(\local_oauth2_sso\sso::target_url($wantsurl));

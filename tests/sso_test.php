@@ -112,6 +112,14 @@ final class sso_test extends \advanced_testcase {
             'relative without slash' => ['course/view.php?id=2'],
             'absolute on this site' => ['https://www.example.com/moodle/my/'],
             'newline' => ["/my/\nLocation: https://evil.example/"],
+            'encoded backslash' => ['/%5Cevil.example/'],
+            'encoded backslash lowercase' => ['/%5cevil.example/'],
+            'leading encoded slash' => ['/%2Fevil.example/'],
+            'parent segment' => ['/../other-app/'],
+            'parent segment inside' => ['/my/../../other-app/'],
+            'encoded parent segment' => ['/%2e%2e/other-app/'],
+            'double encoded parent segment' => ['/%252e%252e/other-app/'],
+            'current segment' => ['/./my/'],
         ];
     }
 
@@ -187,7 +195,7 @@ final class sso_test extends \advanced_testcase {
 
         $this->assertNull(sso::get_issuer());
         $target = sso::target_url(sso::clean_wantsurl('/my/'));
-        $this->assertSame('/login/index.php', $target->out_as_local_url(false));
+        $this->assertSame(get_login_url(), $target->out(false));
     }
 
     /**

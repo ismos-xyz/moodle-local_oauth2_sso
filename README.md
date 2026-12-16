@@ -20,9 +20,23 @@ Example: at [ISMOS](https://ismos.xyz), teachers sign in on [ismos.xyz](https://
    - otherwise, starts Moodle's own OAuth 2 login (`/auth/oauth2/login.php`) with the issuer and a session key. Moodle requires that session key, which is why another site cannot link to `/auth/oauth2/login.php` directly.
 4. The identity provider sees that the user already has a session and sends them back without asking anything. Moodle signs them in (creating or linking the account by email, as `auth_oauth2` always does) and opens `wantsurl`.
 
-`wantsurl` only accepts paths on the Moodle site (`/my/`, `/course/view.php?name=…`). Anything else (other hosts, `//host`, absolute URLs, backslashes, control characters) opens the dashboard instead, so `start.php` is not an open redirect. When no usable issuer is configured, `start.php` sends the visitor to the standard login page and back to `wantsurl` afterwards.
+`wantsurl` only accepts paths on the Moodle site (`/my/`, `/course/view.php?name=…`). Anything else (other hosts, `//host`, absolute URLs, backslashes, encoded backslashes, `.` and `..` segments, control characters) opens the dashboard instead, so `start.php` is not an open redirect. When no usable issuer is configured, `start.php` sends the visitor to the site's login page (`alternateloginurl` if set) and back to `wantsurl` afterwards.
 
-Hiding the button is not an access control. Anyone who reaches the identity provider can use it to sign in, exactly as with any other issuer on the login page.
+**Encoding `wantsurl`.** Build the path with each query value encoded, then encode the whole path once more as the `wantsurl` value. For a course with the short name `Peña 101`:
+
+```js
+const path = '/course/view.php?name=' + encodeURIComponent('Peña 101'); // /course/view.php?name=Pe%C3%B1a%20101
+const link = 'https://campus.example/local/oauth2_sso/start.php?wantsurl=' + encodeURIComponent(path);
+```
+
+Encoding only once turns the space or the `ñ` back into raw characters, which Moodle rejects, and the user ends on the dashboard.
+
+## Security notes
+
+- **Signing in without a click.** Moodle's own login button carries a session key so that another site cannot start a login on its own; `start.php` creates that key on purpose, because starting the login from another site is what it is for. Any page can therefore send a visitor through `start.php`: if they have a session with the identity provider, they end up signed in to Moodle as themselves (and, if account creation is allowed, with a new account). It cannot sign them in as someone else: the OAuth 2 callback still checks the session key bound to the visitor's own session in `state`, and the session is regenerated on login. This is why `start.php` has no `require_login()`.
+- **Hiding the button is not an access control.** Anyone who reaches the identity provider can use it to sign in, exactly as with any other issuer on the login page.
+- **Signing out of Moodle does not sign out of the identity provider.** The next link through `start.php` signs the user in again without a prompt. On shared computers, users must also sign out of the identity provider.
+- **Live security tests** (`tests/security/`, pytest) check the redirects of `start.php` against a running Moodle: see *Development*.
 
 ## Requirements
 
@@ -85,6 +99,12 @@ AUTHENTIK_CLIENT_SECRET=...
 ```
 
 Moodle only accepts https issuers: put a TLS proxy with a local CA in front of a local identity provider (for example Caddy with `tls internal`) and copy its root certificate to `tests/matrix/local-ca.crt`, which the script installs in the containers. Use an address that works both from the browser and from inside the containers, such as the `docker0` address. Then sign in to the identity provider in the browser and open `http://localhost:8051/local/oauth2_sso/start.php?wantsurl=%2Fmy%2F`.
+
+With the sites up, run the live security tests against each of them:
+
+```sh
+./matrix test -- pytest ../moodle-local_oauth2_sso/tests/security -q
+```
 
 ## License
 
