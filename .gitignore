@@ -1,2 +1,4 @@
 tests/matrix/authentik.env
 tests/matrix/local-ca.crt
+__pycache__/
+.pytest_cache/
