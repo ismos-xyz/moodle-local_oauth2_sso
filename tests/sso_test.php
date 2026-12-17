@@ -236,13 +236,23 @@ final class sso_test extends \advanced_testcase {
         $issuer = $this->configure_issuer();
 
         $this->assertTrue(sso::is_only_login_button((int) $issuer->get('id')));
-        $css = sso::login_page_css();
+        $css = sso::login_page_css(true);
         $this->assertStringContainsString('.login-identityproviders,', $css);
         $this->assertStringContainsString('.login-divider:has(+ .login-identityproviders)', $css);
         $this->assertStringContainsString(
             '.login-separator:has(+ .login-identityproviders):not(:has(~ #guestlogin))',
             $css
         );
+
+        // Two rules: a browser that cannot parse :has() drops only the second one and still hides the button.
+        $this->assertSame(2, substr_count($css, '<style>'));
+        [$buttonrule] = explode('</style>', $css, 2);
+        $this->assertStringContainsString('/auth/oauth2/login.php?id=' . $issuer->get('id'), $buttonrule);
+        $this->assertStringNotContainsString(':has(', $buttonrule);
+
+        // Other login-layout pages show no block of login services: only the button rule.
+        $this->assertSame(1, substr_count(sso::login_page_css(), '<style>'));
+        $this->assertStringNotContainsString('.login-identityproviders', sso::login_page_css());
     }
 
     /**
@@ -260,7 +270,7 @@ final class sso_test extends \advanced_testcase {
         $this->setUser(null);
 
         $this->assertFalse(sso::is_only_login_button((int) $issuer->get('id')));
-        $css = sso::login_page_css();
+        $css = sso::login_page_css(true);
         $this->assertStringContainsString('/auth/oauth2/login.php?id=' . $issuer->get('id'), $css);
         $this->assertStringNotContainsString('.login-identityproviders', $css);
     }
@@ -315,10 +325,22 @@ final class sso_test extends \advanced_testcase {
         $this->configure_issuer();
 
         $PAGE->set_url('/login/index.php');
+        $PAGE->set_pagetype('login-index');
         $PAGE->set_pagelayout('login');
         $hook = new \core\hook\output\before_standard_head_html_generation($PAGE->get_renderer('core'));
         hook_callbacks::before_standard_head_html_generation($hook);
         $this->assertStringContainsString('/auth/oauth2/login.php?id=', $hook->get_output());
+        $this->assertStringContainsString('.login-identityproviders', $hook->get_output());
+
+        // Another page with the login layout: the button is hidden, the login services are not looked up.
+        $PAGE = new \moodle_page();
+        $PAGE->set_url('/login/forgot_password.php');
+        $PAGE->set_pagetype('login-forgot_password');
+        $PAGE->set_pagelayout('login');
+        $hook = new \core\hook\output\before_standard_head_html_generation($PAGE->get_renderer('core'));
+        hook_callbacks::before_standard_head_html_generation($hook);
+        $this->assertStringContainsString('/auth/oauth2/login.php?id=', $hook->get_output());
+        $this->assertStringNotContainsString('.login-identityproviders', $hook->get_output());
 
         $this->resetDebugging();
         $PAGE = new \moodle_page();

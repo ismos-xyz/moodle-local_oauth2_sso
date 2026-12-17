@@ -8,7 +8,7 @@ Example: at [ISMOS](https://ismos.xyz), teachers sign in on [ismos.xyz](https://
 
 ## How it works
 
-1. Moodle has an OAuth 2 issuer for the identity provider, set to **Login page only**. This plugin hides its button on the login and sign-up pages. When that button is the only one there, it also hides the empty block of login services and the line above it.
+1. Moodle has an OAuth 2 issuer for the identity provider, set to **Login page only**. This plugin hides its button on the login and sign-up pages. When that button is the only one there, it also hides the empty block of login services and the line above it (on the login page only). It counts the buttons that authentication plugins list for the login page; a button that a plugin or theme adds some other way, for example with JavaScript, is not counted. A theme with its own login template may use other class names, and then only the button is hidden.
 2. The other site links to:
 
    ```
