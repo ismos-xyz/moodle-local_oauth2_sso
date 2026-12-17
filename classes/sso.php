@@ -120,9 +120,10 @@ class sso {
      * Moodle only lets an issuer be used for login if it is offered on the login page, so the button exists; this
      * keeps it out of sight. It is not an access control: the issuer can still be used by anyone who reaches it.
      *
+     * @param bool $loginform True on the login page itself, where the block of login services is shown.
      * @return string A style element, or an empty string when hiding is off or there is no usable issuer.
      */
-    public static function login_page_css(): string {
+    public static function login_page_css(bool $loginform = false): string {
         if (!get_config('local_oauth2_sso', 'hidebutton')) {
             return '';
         }
@@ -136,26 +137,40 @@ class sso {
             'a[href*="/auth/oauth2/login.php?id=' . $id . '&"]',
             'a[href$="/auth/oauth2/login.php?id=' . $id . '"]',
         ];
-        if (self::is_only_login_button($id)) {
+        $css = '<style>' . implode(', ', $selectors) . ' { display: none !important; }</style>';
+        if ($loginform && self::is_only_login_button($id)) {
             // Nothing else would show in the block of login services: hide the block, its heading (Moodle 5.1 and 5.2)
             // and the line above it. Moodle 5.3 puts an "or" there that also leads to the guest login button, so it
-            // stays when that button follows.
-            $selectors[] = '.login-identityproviders';
-            $selectors[] = '.login-divider:has(+ .login-identityproviders)';
-            $selectors[] = '.login-separator:has(+ .login-identityproviders):not(:has(~ #guestlogin))';
+            // stays when that button follows. A rule of its own: a browser without :has() drops the whole rule, and
+            // must still hide the button.
+            $block = [
+                '.login-identityproviders',
+                '.login-divider:has(+ .login-identityproviders)',
+                '.login-separator:has(+ .login-identityproviders):not(:has(~ #guestlogin))',
+            ];
+            $css .= '<style>' . implode(', ', $block) . ' { display: none !important; }</style>';
         }
-        return '<style>' . implode(', ', $selectors) . ' { display: none !important; }</style>';
+        return $css;
     }
 
     /**
      * Whether the issuer's button would be the only one in the login page's block of login services.
      *
      * @param int $issuerid
-     * @return bool False when another service or authentication plugin also shows a button there.
+     * Only buttons listed by the authentication plugins' loginpage_idp_list() count. A button that a plugin or theme adds
+     * to the page some other way (with JavaScript, for example) is not seen.
+     *
+     * @return bool False when another service or authentication plugin also shows a button there, or the list fails.
      */
     public static function is_only_login_button(int $issuerid): bool {
         $loginpath = (new moodle_url('/auth/oauth2/login.php'))->get_path();
-        $providers = \auth_plugin_base::get_identity_providers(get_enabled_auth_plugins());
+        try {
+            $providers = \auth_plugin_base::get_identity_providers(get_enabled_auth_plugins());
+        } catch (\Throwable $e) {
+            // Another authentication plugin failed: keep the block rather than break the login page.
+            debugging('local_oauth2_sso: could not list the login services: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            return false;
+        }
         foreach ($providers as $provider) {
             $url = $provider['url'] ?? null;
             if (!$url instanceof moodle_url || $url->get_path() !== $loginpath || (int) $url->get_param('id') !== $issuerid) {

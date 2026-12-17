@@ -36,6 +36,7 @@ class hook_callbacks {
         if ($PAGE->pagelayout !== 'login' || during_initial_install()) {
             return;
         }
-        $hook->add_html(sso::login_page_css());
+        // The block of login services is only on the login page itself; other login-layout pages need no lookup.
+        $hook->add_html(sso::login_page_css($PAGE->pagetype === 'login-index'));
     }
 }

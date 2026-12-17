@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['hidebutton'] = 'Ocultar el botón en la página de entrada';
-$string['hidebutton_desc'] = 'Oculta el botón de este servicio en las páginas de entrada y de registro. Moodle solo deja entrar con un servicio que se muestra en la página de entrada, así que el botón existe; esto lo deja fuera de la vista. No impide que alguien use el servicio.';
+$string['hidebutton_desc'] = 'Oculta el botón de este servicio en las páginas de entrada y de registro. Moodle solo deja entrar con un servicio que se muestra en la página de entrada, así que el botón existe; esto lo deja fuera de la vista. No impide que alguien use el servicio. Si es el único botón, también oculta el bloque de servicios, que quedaría vacío, y la línea de encima.';
 $string['issuerid'] = 'Servicio OAuth 2';
 $string['issuerid_desc'] = 'El servicio que se usa para el inicio de sesión único. Solo se pueden elegir servicios configurados para mostrarse en la página de entrada.';
 $string['pluginname'] = 'Inicio de sesión único con OAuth 2';
