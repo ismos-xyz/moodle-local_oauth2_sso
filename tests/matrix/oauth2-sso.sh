@@ -65,14 +65,16 @@ $data = (object) [
     'enabled' => 1,
 ];
 $issuer = \core\oauth2\issuer::get_record(['name' => 'Authentik']);
+$oldbaseurl = $issuer ? $issuer->get('baseurl') : null;
 if ($issuer) {
     $data->id = $issuer->get('id');
     $issuer = \core\oauth2\api::update_issuer($data);
 } else {
     $issuer = \core\oauth2\api::create_issuer($data);
 }
-if (empty($issuer->get_endpoint_url('userinfo'))) {
-    // Discovery failed (identity provider not up yet when the container booted): retry now.
+if (empty($issuer->get_endpoint_url('userinfo')) || $oldbaseurl !== $issuer->get('baseurl')) {
+    // Discovery failed (identity provider not up yet when the container booted), or the issuer moved to another
+    // identity provider and its endpoints still point at the old one: discover them again.
     \core\oauth2\service\custom::discover_endpoints($issuer);
 }
 
